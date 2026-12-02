@@ -1,102 +1,31 @@
+const PAGES = [
+    'introduction',
+    'experience',
+    'education',
+    'publications',
+    'project',
+    'certifications',
+    'achievements',
+];
+const DEFAULT_PAGE = 'introduction';
+const MOBILE_BREAKPOINT = 768;
 
-// Main functions
-function showPage(pageId) {
-    // Show loading state
-    showLoading();
+// Load a page into the main content area
+async function showPage(pageId) {
+    if (!PAGES.includes(pageId)) pageId = DEFAULT_PAGE;
 
-    // Fetch content dynamically
-    utils.fetchPageContent(pageId).then(content => {
-        const mainContent = document.getElementById('main-content');
-        mainContent.innerHTML = content;
-
-        // Update nav active link
-        updateActiveNavLink(pageId);
-
-        // Scroll to top after loading
-        utils.smoothScrollToTop();
-    });
-}
-
-function loadPageContent(pageId) {
     const mainContent = document.getElementById('main-content');
-    const content = pageContent[pageId];
-    
-    if (content) {
-        mainContent.innerHTML = content;
-    } else {
-        mainContent.innerHTML = `
-            <div class="page-content">
-                <h1>Page Not Found</h1>
-                <p>The requested page could not be found.</p>
-            </div>
-        `;
-    }
+    mainContent.innerHTML = '<div class="loading"><p>Loading...</p></div>';
+
+    mainContent.innerHTML = await fetchPageContent(pageId);
+    updateActiveNavLink(pageId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function updateActiveNavLink(pageId) {
-    // Remove active class from all nav links
-    const navLinks = document.querySelectorAll('.nav-link');
-    navLinks.forEach(link => link.classList.remove('active'));
-    
-    // Add active class to the clicked nav link
-    const activeLink = document.querySelector(`[onclick="showPage('${pageId}')"]`);
-    if (activeLink) {
-        activeLink.classList.add('active');
-    }
-}
-
-function showLoading() {
-    const mainContent = document.getElementById('main-content');
-    mainContent.innerHTML = `
-        <div class="loading">
-            <p>Loading...</p>
-        </div>
-    `;
-}
-
-// Mobile menu functionality
-function toggleMobileMenu() {
-    const navLinks = document.querySelector('.nav-links');
-    if (window.innerWidth <= 768) {
-        navLinks.style.display = navLinks.style.display === 'flex' ? 'none' : 'flex';
-    }
-}
-
-// Initialize the page
-function init() {
-    // Load introduction.html into #main-content
-    utils.fetchPageContent('introduction')
-        .then(content => {
-            document.getElementById('main-content').innerHTML = content;
-        });
-
-    // Add mobile menu functionality
-    const settingsIcon = document.querySelector('.settings-icon');
-    if (settingsIcon) {
-        settingsIcon.addEventListener('click', toggleMobileMenu);
-    }
-
-    // Handle window resize
-    window.addEventListener('resize', () => {
-        if (window.innerWidth > 768) {
-            const navLinks = document.querySelector('.nav-links');
-            navLinks.style.display = 'flex';
-        }
-    });
-}
-
-// Run initialization when DOM is loaded
-document.addEventListener('DOMContentLoaded', init);
-
-// Utility functions for future enhancements
-const utils = {
-    // Function to fetch content from external files (for future use)
-    async fetchPageContent(pageId) {
+async function fetchPageContent(pageId) {
     try {
         const response = await fetch(`pages/${pageId}.html`);
-        if (response.ok) {
-            return await response.text();
-        }
+        if (response.ok) return await response.text();
         throw new Error('Page not found');
     } catch (error) {
         console.error('Error loading page:', error);
@@ -107,18 +36,62 @@ const utils = {
             </div>
         `;
     }
-    },
-    
-    // Function to update page title
-    updatePageTitle(pageTitle) {
-        document.title = `${pageTitle} - Academic Portfolio`;
-    },
-    
-    // Function to handle smooth scrolling
-    smoothScrollToTop() {
-        window.scrollTo({
-            top: 0,
-            behavior: 'smooth'
-        });
-    }
-};
+}
+
+function updateActiveNavLink(pageId) {
+    document.querySelectorAll('.nav-link').forEach(link => {
+        link.classList.toggle('active', link.dataset.page === pageId);
+    });
+}
+
+// Hamburger menu
+function setMenuOpen(open) {
+    const navbar = document.querySelector('.navbar');
+    const toggle = document.querySelector('.menu-toggle');
+    navbar.classList.toggle('menu-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+}
+
+function isMenuOpen() {
+    return document.querySelector('.navbar').classList.contains('menu-open');
+}
+
+function currentPageFromHash() {
+    return window.location.hash.replace('#', '') || DEFAULT_PAGE;
+}
+
+function init() {
+    const toggle = document.querySelector('.menu-toggle');
+    const navbar = document.querySelector('.navbar');
+
+    toggle.addEventListener('click', event => {
+        event.stopPropagation();
+        setMenuOpen(!isMenuOpen());
+    });
+
+    // Close the menu after a link is chosen
+    document.querySelectorAll('.nav-link').forEach(link => {
+        link.addEventListener('click', () => setMenuOpen(false));
+    });
+
+    // Close when tapping outside the navbar
+    document.addEventListener('click', event => {
+        if (isMenuOpen() && !navbar.contains(event.target)) setMenuOpen(false);
+    });
+
+    // Close with Escape
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') setMenuOpen(false);
+    });
+
+    // Reset when going back to desktop width
+    window.addEventListener('resize', () => {
+        if (window.innerWidth > MOBILE_BREAKPOINT) setMenuOpen(false);
+    });
+
+    // Hash-based navigation: links, refresh and back/forward all work
+    window.addEventListener('hashchange', () => showPage(currentPageFromHash()));
+    showPage(currentPageFromHash());
+}
+
+document.addEventListener('DOMContentLoaded', init);
